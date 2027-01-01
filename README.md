@@ -227,3 +227,7 @@ Supabase asli, dan membuka aplikasi WhatsApp dari tombol *Bagikan*.
 - Hanya **draft nota** yang bisa dibuat saat offline; pengeluaran & perubahan lain butuh koneksi.
 - CSV memakai pemisah koma + BOM UTF-8. Jika Excel berbahasa Indonesia menampilkan semua dalam satu
   kolom, buka lewat **Data → From Text/CSV** dan pilih pemisah *Comma*, atau buka di Google Sheets.
+
+## Migrasi Neon
+
+Backend produksi menggunakan Neon Auth dan Data API. NEON_URL adalah endpoint HTTPS publik, bukan connection string. Akun pemilik dipetakan ke Neon; pada login pertama gunakan Lupa password dan kode OTP email untuk membuat password baru. Skema dan trigger bisnis Hans Batik dipertahankan dan RLS membatasi akses pada pemilik. Supabase disimpan sebagai cadangan, tidak disinkronkan setelah cutover.
