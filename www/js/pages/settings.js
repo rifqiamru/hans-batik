@@ -149,6 +149,7 @@ export async function render(root, _params, ctx) {
         <button class="btn btn-ghost" type="submit">Simpan</button>
       </form>
       <form id="form-pw" class="inline-form">
+        ${api.isNeon?.() ? '<p class="muted">Kirim kode OTP ke email akun Anda untuk mengganti password.</p><button type="button" id="send-pw-otp" class="btn btn-ghost">Kirim kode OTP</button><label class="field"><span class="field-label">Kode OTP</span><input name="otp" inputmode="numeric" autocomplete="one-time-code" required></label>' : ''}
         <label class="field"><span class="field-label">Password baru (min. 8 karakter)</span><input type="password" name="pw" minlength="8" autocomplete="new-password"></label>
         <button class="btn btn-ghost" type="submit">Ganti</button>
       </form>
@@ -368,12 +369,17 @@ export async function render(root, _params, ctx) {
       } catch (err) { toast(err.message, 'error'); }
     });
   });
+  $('#send-pw-otp', root)?.addEventListener('click', async (e) => {
+    await withBusy(e.target, async () => {
+      try { await api.resetPassword(ctx.user.email); toast('Kode OTP dikirim ke email.', 'success'); } catch (err) { toast(err.message, 'error'); }
+    });
+  });
   $('#form-pw', root).addEventListener('submit', async (e) => {
     e.preventDefault();
     const pw = e.target.pw.value;
     if (pw.length < 8) return toast('Password minimal 8 karakter.', 'error');
     await withBusy(e.target.querySelector('[type=submit]'), async () => {
-      try { await api.updatePassword(pw); e.target.reset(); toast('Password diganti.', 'success'); } catch (err) { toast(err.message, 'error'); }
+      try { await api.updatePassword(pw, ctx.user?.email, e.target.otp?.value.trim()); e.target.reset(); toast('Password diganti.', 'success'); } catch (err) { toast(err.message, 'error'); }
     });
   });
   $('#btn-logout', root).addEventListener('click', () => document.getElementById('btn-logout-side')?.click());
