@@ -3,9 +3,12 @@
 import { mergeSettings } from './lib/templates.js';
 
 let sb = null;
+let neonAuth = null;
+export function isNeon() { return Boolean(window.HB_CONFIG?.NEON_URL); }
 
 export function isConfigured() {
   const c = window.HB_CONFIG || {};
+  if (isNeon()) return Boolean(window.HBNeon?.createClient);
   return Boolean(c.SUPABASE_URL && c.SUPABASE_ANON_KEY && window.supabase?.createClient);
 }
 
@@ -31,6 +34,7 @@ async function memoryLock(name, _acquireTimeout, fn) {
 export function init() {
   if (sb) return sb;
   const c = window.HB_CONFIG;
+  if (isNeon()) { sb = window.HBNeon.createClient(c.NEON_URL); return sb; }
   sb = window.supabase.createClient(c.SUPABASE_URL, c.SUPABASE_ANON_KEY, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, lock: memoryLock },
   });
@@ -102,10 +106,19 @@ export async function signIn(email, password) {
 export async function signOut() {
   await init().auth.signOut();
 }
+function getNeonAuth() {
+  const { auth } = window.HBNeon.defaultDeriveNeonUrls(window.HB_CONFIG.NEON_URL);
+  return neonAuth ||= window.HBNeon.createAuthClient(auth);
+}
 export async function resetPassword(email) {
+  if (isNeon()) return run(getNeonAuth().emailOtp.sendVerificationOtp({ email, type: "forget-password" }));
   return run(init().auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname }));
 }
-export async function updatePassword(password) {
+export async function updatePassword(password, email, otp) {
+  if (isNeon()) {
+    if (!email || !otp) throw new ApiError("Gunakan kode OTP email untuk mengganti password.");
+    return run(getNeonAuth().emailOtp.resetPassword({ email, otp, password }));
+  }
   return run(init().auth.updateUser({ password }));
 }
 export async function getProfile() {
