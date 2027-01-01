@@ -3,6 +3,7 @@
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { buildSync } from 'esbuild';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -15,6 +16,19 @@ if (existsSync(envFile)) {
   }
 }
 
+// Backend Neon bersifat opt-in; Supabase tetap menjadi default saat rollback.
+const neonUrl = (process.env.NEON_URL || '').trim();
+if (neonUrl) {
+  const u = new URL(neonUrl);
+  if (u.protocol !== 'https:' || !u.hostname.endsWith('.neon.tech') || u.username || u.password || u.search || u.hash || u.pathname === '/') {
+    throw new Error('NEON_URL harus URL HTTPS publik Neon dengan nama database, tanpa kredensial.');
+  }
+}
+buildSync({
+  stdin: { contents: "export { createClient } from '@neon/neon-js/supabase'; export { createAuthClient } from '@neon/neon-js/auth'; export { defaultDeriveNeonUrls } from '@neon/neon-js';", resolveDir: root },
+  bundle: true, platform: 'browser', format: 'iife', globalName: 'HBNeon', minify: true,
+  outfile: join(root, 'www/vendor/neon.js'),
+});
 let url = (process.env.SUPABASE_URL || '').trim();
 const key = (process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_PUBLISHABLE_KEY || '').trim();
 
@@ -46,12 +60,12 @@ if (url) {
     console.warn(`⚠ SUPABASE_URL (${parsed.host}) tidak tampak seperti URL Supabase. Periksa kembali nilainya.`);
   }
 }
-if (!url || !key) {
+if (!neonUrl && (!url || !key)) {
   console.warn('⚠ SUPABASE_URL / SUPABASE_ANON_KEY belum diatur. Aplikasi akan menampilkan layar "Konfigurasi belum lengkap".');
 }
 
 const out = `// Dibuat otomatis oleh scripts/build-config.mjs — jangan diedit manual.
-window.HB_CONFIG = ${JSON.stringify({ SUPABASE_URL: url.replace(/\/$/, ''), SUPABASE_ANON_KEY: key }, null, 2)};
+window.HB_CONFIG = ${JSON.stringify({ SUPABASE_URL: url.replace(/\/$/, ''), SUPABASE_ANON_KEY: key, NEON_URL: neonUrl }, null, 2)};
 `;
 writeFileSync(join(root, 'www', 'js', 'config.js'), out);
 console.log('✔ www/js/config.js dibuat' + (url ? ` untuk ${new URL(url).host}` : ' (kosong)'));
