@@ -4,3 +4,5 @@
 www/js/config.js
 node_modules/
 tests/ui/screenshots/
+
+www/vendor/neon.js

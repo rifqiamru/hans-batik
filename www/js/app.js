@@ -272,15 +272,16 @@ function renderLogin() {
     if (!email) { toast('Isi email terlebih dahulu.', 'error'); return; }
     try {
       await api.resetPassword(email);
-      toast('Link atur ulang password telah dikirim ke email.', 'success');
+      if (api.isNeon?.()) { toast('Kode OTP dikirim ke email.', 'success'); promptNewPassword(email); }
+      else toast('Link atur ulang password telah dikirim ke email.', 'success');
     } catch (err) { toast(err.message, 'error'); }
   };
 }
 
-function promptNewPassword() {
+function promptNewPassword(email = '') {
   const s = openSheet({
     title: 'Buat password baru',
-    content: `<form id="pw-form"><label class="field"><span class="field-label">Password baru (min. 8 karakter)</span>
+    content: `<form id="pw-form">${email ? '<label class="field"><span class="field-label">Kode OTP email</span><input name="otp" inputmode="numeric" autocomplete="one-time-code" required></label>' : ''}<label class="field"><span class="field-label">Password baru (min. 8 karakter)</span>
       <input type="password" name="pw" minlength="8" required autocomplete="new-password"></label>
       <button class="btn btn-primary btn-block" type="submit">Simpan password</button></form>`,
   });
@@ -288,7 +289,7 @@ function promptNewPassword() {
     e.preventDefault();
     const pw = e.target.pw.value;
     if (pw.length < 8) { toast('Password minimal 8 karakter.', 'error'); return; }
-    try { await api.updatePassword(pw); toast('Password berhasil diperbarui.', 'success'); s.close(); } catch (err) { toast(err.message, 'error'); }
+    try { await api.updatePassword(pw, email, e.target.otp?.value.trim()); toast('Password berhasil diperbarui.', 'success'); s.close(); } catch (err) { toast(err.message, 'error'); }
   });
 }
 
@@ -299,7 +300,7 @@ function renderSetupNeeded() {
   el.innerHTML = `<div class="login-card">
     <img src="icons/icon-192.png" alt="" class="login-logo" width="88" height="88">
     <h1>Konfigurasi belum lengkap</h1>
-    <p class="muted">Variabel <code>SUPABASE_URL</code> dan <code>SUPABASE_ANON_KEY</code> belum diisi.
+    <p class="muted">Variabel backend belum lengkap (<code>NEON_URL</code> atau konfigurasi Supabase).
     Atur di Netlify → Site settings → Environment variables, lalu deploy ulang. Lihat README.</p></div>`;
 }
 
